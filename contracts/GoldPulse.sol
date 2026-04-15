@@ -20,9 +20,13 @@ contract GoldPulse is ERC20, Ownable {
     /// @notice Emitted when rewards are distributed from the pool.
     event RewardsDistributed(uint256 totalAmount, uint256 recipientCount);
 
+    uint256 public constant MAX_BATCH_SIZE = 200;
+
     error EmptyArrays();
     error ArrayLengthMismatch();
+    error BatchTooLarge(uint256 size, uint256 max);
     error ZeroAddressRecipient(uint256 index);
+    error SelfDistribution(uint256 index);
     error InsufficientRewardPool(uint256 requested, uint256 available);
     error InvalidRewardPoolAmount();
 
@@ -65,6 +69,9 @@ contract GoldPulse is ERC20, Ownable {
         if (recipients.length != amounts.length) {
             revert ArrayLengthMismatch();
         }
+        if (recipients.length > MAX_BATCH_SIZE) {
+            revert BatchTooLarge(recipients.length, MAX_BATCH_SIZE);
+        }
 
         uint256 totalAmount = 0;
         for (uint256 i = 0; i < amounts.length; i++) {
@@ -83,6 +90,9 @@ contract GoldPulse is ERC20, Ownable {
             if (recipients[i] == address(0)) {
                 revert ZeroAddressRecipient(i);
             }
+            if (recipients[i] == address(this)) {
+                revert SelfDistribution(i);
+            }
             _transfer(address(this), recipients[i], amounts[i]);
         }
 
@@ -94,5 +104,12 @@ contract GoldPulse is ERC20, Ownable {
      */
     function rewardPoolRemaining() external view returns (uint256) {
         return _rewardPoolRemaining;
+    }
+
+    /**
+     * @notice Disabled to prevent permanently locking the reward pool.
+     */
+    function renounceOwnership() public pure override {
+        revert("GoldPulse: cannot renounce ownership");
     }
 }
